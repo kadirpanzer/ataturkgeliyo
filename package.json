@@ -1,0 +1,15 @@
+{
+  "name": "ataturk-geliyo",
+  "version": "1.0.0",
+  "description": "ATATÜRK GELİYO 3D Çok Oyunculu Electron Oyunu",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron --disable-gpu-sandbox ."
+  },
+  "dependencies": {
+    "electron": "^45.5.0",
+    "peerjs": "^1.5.5",
+    "three": "^0.187.0",
+    "ws": "^8.23.1"
+  }
+}

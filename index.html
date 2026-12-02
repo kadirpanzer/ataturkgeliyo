@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATATÜRK GELİYO — 3D Çok Oyunculu Hayatta Kalma</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="./node_modules/peerjs/dist/peerjs.min.js"></script>
+  <script defer src="./game.js"></script>
+</head>
+<body>
+  <!-- 3D Sahne Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Tehlike & Havasızlık Kırmızı Kenar Efektleri -->
+  <div id="danger-vignette"></div>
+  <div id="suffocation-vignette"></div>
+
+  <!-- Lobi Ekranı -->
+  <div id="lobby-screen">
+    <div class="lobby-backdrop"></div>
+    <div class="lobby-container">
+      <header class="lobby-header">
+        <div class="logo-tag">ÇOK OYUNCULU 3D HAYATTA KALMA / KORKU</div>
+        <h1 class="game-title">ATATÜRK GELİYO</h1>
+      </header>
+
+      <div class="nickname-bar">
+        <label for="player-name">OYUNCU ADI</label>
+        <input
+          id="player-name"
+          type="text"
+          maxlength="18"
+          placeholder=""
+          autocomplete="off"
+        />
+      </div>
+
+      <!-- Ana Lobi Kartları (Oda Kur / Odaya Katıl) -->
+      <div id="lobby-main" class="lobby-grid">
+        <section class="card card-host">
+          <div class="card-badge">SUNUCU KURUCUSU</div>
+          <h2>Oda Kur (Host)</h2>
+          <p class="card-desc">
+            Yeni bir oyun odası oluşturur ve arkadaşlarının katılması için oda kodunu hazırlar.
+          </p>
+          <button id="btn-host" class="btn btn-primary btn-lg">
+            🌲 Oda Kur ve Bekleme Odasını Aç
+          </button>
+          <div id="host-error" class="status-msg error hidden"></div>
+        </section>
+
+        <section class="card card-join">
+          <div class="card-badge">OYUNCU OLARAK KATIL</div>
+          <h2>Odaya Katıl (Join)</h2>
+          <p class="card-desc">
+            Arkadaşının kurduğu odaya katılmak için Oda Kodunu veya IP adresini gir.
+          </p>
+          <div class="join-input-row">
+            <input
+              id="join-input"
+              type="text"
+              placeholder=""
+              autocomplete="off"
+            />
+            <button id="btn-join" class="btn btn-accent">Bağlan</button>
+          </div>
+          <div id="join-status" class="status-msg hidden"></div>
+        </section>
+      </div>
+
+      <!-- Bekleme Odası -->
+      <div id="waiting-room" class="waiting-room hidden">
+        <div class="waiting-grid">
+          <div class="card waiting-info-card">
+            <div id="host-connection-info" class="hidden">
+              <div class="section-label">İNTERNET ODA KODU (PEERJS)</div>
+              <div class="code-box">
+                <span id="room-code-display">-----</span>
+                <button id="btn-copy-code" class="btn btn-sm btn-secondary">Kopyala</button>
+              </div>
+              <div id="peer-status-badge" class="peer-status">PeerJS sunucusuna bağlanılıyor...</div>
+
+              <div class="section-label mt-16">YEREL AĞ / VPN ADRESLERİ (WEBSOCKET)</div>
+              <div id="ws-addresses-list" class="ws-address-list"></div>
+            </div>
+
+            <div id="client-connection-info" class="hidden">
+              <div class="section-label">BAĞLANTI DURUMU</div>
+              <div id="client-room-badge" class="client-room-pill">Odaya bağlanıldı</div>
+              <p class="card-desc mt-12">
+                Kurucu oyunu başlattığında doğrudan ormana ışınlanacaksın. Fare kontrolü için oyuna girince ekrana tıkla.
+              </p>
+            </div>
+          </div>
+
+          <div class="card waiting-players-card">
+            <div class="players-header">
+              <h2>Bekleme Odası</h2>
+              <span id="player-count-badge" class="count-pill">1 / 4 Oyuncu</span>
+            </div>
+            <p class="ideal-note">2–3 kişi idealdir; test için 1–4 kişiyle başlatılabilir.</p>
+            <ul id="lobby-player-list" class="lobby-player-list"></ul>
+
+            <div class="waiting-actions">
+              <button id="btn-start-game" class="btn btn-primary btn-lg hidden">
+                🔥 ORMANA GİR (OYUNU BAŞLAT)
+              </button>
+              <div id="client-wait-msg" class="waiting-client-note hidden">
+                ⏳ Kurucunun oyunu başlatması bekleniyor...
+              </div>
+              <button id="btn-leave-room" class="btn btn-danger">Odadan Ayrıl</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="controls-strip">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Hareket</span>
+        <span><kbd>Shift</kbd> Koş</span>
+        <span><kbd>F</kbd> El Feneri</span>
+        <span><kbd>E</kbd> Etkileşim</span>
+        <span><kbd>Fare</kbd> Bakış</span>
+        <span><kbd>ESC</kbd> Fareyi Serbest Bırak</span>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Oyun İçi HUD -->
+  <div id="game-hud" class="hidden">
+    <!-- Sol Üst: Görev & Oyuncu Durumları -->
+    <div id="hud-top-left" class="hud-panel">
+      <div class="relic-header">
+        <span class="relic-icon">🇹🇷</span>
+        <span id="relic-counter">Türk Bayrağı: 0 / 20</span>
+      </div>
+      <div class="bar-track mt-6">
+        <div id="flag-progress-bar" class="bar-fill bar-flag" style="width: 0%"></div>
+      </div>
+
+      <div class="relic-header mt-10">
+        <span class="relic-icon">🏹</span>
+        <span id="arrow-counter">Altı Ok: 0 / 6</span>
+      </div>
+      <div id="relic-pips" class="relic-pips">
+        <span class="pip"></span>
+        <span class="pip"></span>
+        <span class="pip"></span>
+        <span class="pip"></span>
+        <span class="pip"></span>
+        <span class="pip"></span>
+      </div>
+      <div class="hud-divider"></div>
+      <ul id="hud-players" class="hud-players-list"></ul>
+    </div>
+
+    <!-- Sol Alt: El Feneri & Koşma Kondisyonu -->
+    <div id="hud-bottom-left" class="hud-panel hud-vitals">
+      <div class="vital-row">
+        <div class="vital-label">
+          <span id="flashlight-status">🔦 [F] El Feneri: AÇIK</span>
+          <span id="battery-pct">100%</span>
+        </div>
+        <div class="bar-track">
+          <div id="battery-bar" class="bar-fill bar-battery" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <div class="vital-row">
+        <div class="vital-label">
+          <span>⚡ [Shift] Kondisyon</span>
+          <span id="stamina-pct">100%</span>
+        </div>
+        <div class="bar-track">
+          <div id="stamina-bar" class="bar-fill bar-stamina" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <div id="breath-row" class="vital-row hidden">
+        <div class="vital-label">
+          <span id="breath-label">🫁 Saklanma Nefesi</span>
+          <span id="breath-pct">100%</span>
+        </div>
+        <div class="bar-track">
+          <div id="breath-bar" class="bar-fill bar-breath" style="width: 100%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ekran Ortası: Nişangah, Etkileşim, Kilit Kırma Mini Oyunu, Bildirim ve Yön Göstergesi -->
+    <div id="hud-center">
+      <div id="alert-banner" class="alert-banner hidden"></div>
+      <div id="direction-indicators" class="direction-indicators"></div>
+      <div id="crosshair" class="crosshair"></div>
+      <div id="interact-prompt" class="interact-prompt hidden"></div>
+
+      <!-- Kilitli Oyuncuyu Kurtarma Mini Oyunu (Sağ-Sol Zamanlama Barı) -->
+      <div id="lockpick-modal" class="lockpick-modal hidden">
+        <div class="lockpick-title" id="lockpick-title">Hapishanenin Kilidini Aç (0 / 3)</div>
+        <div class="lockpick-track" id="lockpick-track">
+          <div class="lockpick-zone" id="lockpick-zone"></div>
+          <div class="lockpick-cursor" id="lockpick-cursor"></div>
+        </div>
+        <div class="lockpick-pips" id="lockpick-pips">
+          <span class="lp-pip"></span>
+          <span class="lp-pip"></span>
+          <span class="lp-pip"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fare Kilidi Açıkken Gösterilen Yönlendirme -->
+    <div id="pointer-lock-overlay" class="pointer-lock-overlay">
+      <div class="pointer-lock-box">
+        <div class="pl-title">ORMANA ODAKLAN</div>
+        <p>Kamerayı kontrol etmek için ekrana tıkla</p>
+        <div class="pl-hint">Fareyi serbest bırakmak için <kbd>ESC</kbd> tuşuna bas</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hapishane Efekti -->
+  <div id="prison-overlay" class="hidden">
+    <div class="prison-bars"></div>
+    <div class="prison-top-rail"></div>
+    <div class="prison-bottom-rail"></div>
+    <div class="prison-warning">⛓️ Hapistesin</div>
+  </div>
+
+  <!-- Jumpscare Katmanı -->
+  <div id="jumpscare-overlay" class="hidden">
+    <img id="jumpscare-photo" src="./jumpscare.jpg" alt="" />
+    <div id="jumpscare-flash"></div>
+  </div>
+
+  <!-- Oyun Sonu Ekranı -->
+  <div id="gameover-modal" class="hidden">
+    <div class="gameover-card">
+      <div id="gameover-badge" class="gameover-badge">SONUÇ</div>
+      <h1 id="gameover-title">ORMANDAN KAÇTINIZ!</h1>
+      <p id="gameover-subtitle"></p>
+      <div id="gameover-stats" class="gameover-stats"></div>
+      <div class="gameover-actions">
+        <button id="btn-restart-round" class="btn btn-primary btn-lg hidden">
+          🔄 Yeni Tur Başlat
+        </button>
+        <div id="client-restart-note" class="waiting-client-note hidden">
+          ⏳ Kurucunun yeni tur başlatması bekleniyor...
+        </div>
+        <button id="btn-back-lobby" class="btn btn-secondary">Lobiye Dön</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
